@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Раскраска стран мира</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -11,44 +11,96 @@
     overflow: hidden;
     font-family: system-ui, sans-serif;
     background: #1a1a2e;
+    -webkit-user-select: none;
+    user-select: none;
   }
+
   #toolbar {
     position: fixed;
     top: 0; left: 0; right: 0;
-    height: 56px;
+    min-height: 56px;
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 0 16px;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 6px 12px;
     background: #16213e;
     border-bottom: 1px solid #0f3460;
-    z-index: 10;
+    z-index: 20;
   }
-  #toolbar span { color: #a0a0b0; font-size: 14px; margin-right: 6px; }
+  #toolbar .label { color: #a0a0b0; font-size: 13px; margin-right: 2px; }
+
   .color-btn {
-    width: 34px; height: 34px;
+    width: 30px; height: 30px;
     border-radius: 50%;
-    border: 3px solid transparent;
+    border: 2px solid transparent;
     cursor: pointer;
-    transition: transform .15s, border-color .15s;
+    transition: transform .12s, border-color .12s;
     outline: none;
+    flex: 0 0 auto;
   }
   .color-btn:hover { transform: scale(1.12); }
   .color-btn.active {
     border-color: #fff;
-    box-shadow: 0 0 12px rgba(255,255,255,.6);
-    transform: scale(1.1);
+    box-shadow: 0 0 10px rgba(255,255,255,.7);
+    transform: scale(1.08);
   }
+
+  #eraserBtn, #zoomIn, #zoomOut, #resetView {
+    width: 32px; height: 32px;
+    border-radius: 8px;
+    border: 1px solid #0f3460;
+    background: #1f2b4d;
+    color: #cfd8e3;
+    cursor: pointer;
+    font-size: 16px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background .12s, border-color .12s;
+    flex: 0 0 auto;
+  }
+  #eraserBtn:hover, #zoomIn:hover, #zoomOut:hover, #resetView:hover {
+    background: #2a3a66;
+    border-color: #3a5a9a;
+  }
+  #eraserBtn.active {
+    border-color: #fff;
+    box-shadow: 0 0 10px rgba(255,255,255,.5);
+    background: #3a2a4d;
+  }
+  #eraserBtn svg { width: 18px; height: 18px; fill: currentColor; }
+
+  #colorPickerWrap {
+    position: relative;
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    overflow: hidden;
+    border: 2px solid #0f3460;
+    cursor: pointer;
+    flex: 0 0 auto;
+    background: conic-gradient(#e74c3c,#f1c40f,#2ecc71,#3498db,#9b59b6,#e74c3c);
+  }
+  #colorPickerWrap input {
+    position: absolute;
+    inset: -10px;
+    width: 50px; height: 50px;
+    opacity: 0;
+    cursor: pointer;
+  }
+
   #resetBtn {
     margin-left: auto;
-    padding: 8px 16px;
+    padding: 8px 14px;
     background: #e94560;
     color: #fff;
     border: none;
     border-radius: 6px;
     cursor: pointer;
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 600;
+    flex: 0 0 auto;
   }
   #resetBtn:hover { background: #c73650; }
 
@@ -58,45 +110,86 @@
     overflow: hidden;
     background: #ffffff;
     cursor: grab;
+    touch-action: none;
   }
   #map-container.dragging { cursor: grabbing; }
   #map-container svg {
     width: 100%;
     height: 100%;
     display: block;
-    user-select: none;
+    will-change: transform;
   }
   #map-container svg path {
     fill: #2a2a3e;
     stroke: #4a4a5e;
-    stroke-width: 0.4;
+    stroke-width: 0.5;
     cursor: pointer;
-    transition: fill .1s, stroke .1s, stroke-width .1s;
+    transition: fill .08s, stroke .08s;
     vector-effect: non-scaling-stroke;
   }
-  /* Покрашенная страна — чёрная обводка */
   #map-container svg path.painted {
-    stroke: #000000;
-    stroke-width: 1.2;
+    stroke: #000;
+    stroke-width: 0.6;
   }
-  #map-container svg path:hover { filter: brightness(1.35); }
+  #map-container svg path:hover {
+    filter: brightness(1.35);
+  }
+  #map-container svg path.eraser-hover {
+    filter: brightness(1.6) saturate(0.5);
+  }
+
+  #hud {
+    position: fixed;
+    right: 12px;
+    bottom: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    z-index: 15;
+  }
+  #hud button {
+    width: 40px; height: 40px;
+    border-radius: 10px;
+    border: 1px solid #0f3460;
+    background: rgba(22,33,62,.9);
+    color: #cfd8e3;
+    cursor: pointer;
+    font-size: 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(4px);
+  }
+  #hud button:hover { background: rgba(42,58,102,.95); }
 </style>
 </head>
 <body>
 
 <div id="toolbar">
-  <span>Цвет:</span>
+  <span class="label">Цвет:</span>
   <button class="color-btn active" data-color="#e74c3c" style="background:#e74c3c"></button>
   <button class="color-btn" data-color="#3498db" style="background:#3498db"></button>
   <button class="color-btn" data-color="#2ecc71" style="background:#2ecc71"></button>
   <button class="color-btn" data-color="#f1c40f" style="background:#f1c40f"></button>
   <button class="color-btn" data-color="#9b59b6" style="background:#9b59b6"></button>
-  <button id="resetBtn">Сбросить</button>
+  <button class="color-btn" data-color="#e67e22" style="background:#e67e22"></button>
+  <button class="color-btn" data-color="#1abc9c" style="background:#1abc9c"></button>
+  <button class="color-btn" data-color="#ffffff" style="background:#ffffff"></button>
+
+  <div id="colorPickerWrap" title="Свой цвет">
+    <input type="color" id="colorPicker" value="#e74c3c">
+  </div>
+
+  <button id="eraserBtn" title="Ластик (стереть цвет)">
+    <svg viewBox="0 0 24 24"><path d="M16.24 3.56l4.2 4.2a2 2 0 010 2.83L9.9 21.13a2 2 0 01-2.83 0l-4.2-4.2a2 2 0 010-2.83L13.41 3.56a2 2 0 012.83 0zM7.07 12.07l-2.12 2.12a.5.5 0 000 .71l3.54 3.54a.5.5 0 00.71 0l2.12-2.12L7.07 12.07zm7.07-7.07l-5.66 5.66 4.24 4.24 5.66-5.66a.5.5 0 000-.71l-3.53-3.53a.5.5 0 00-.71 0z"/></svg>
+  </button>
+
+  <button id="resetBtn">Сбросить всё</button>
 </div>
 
 <div id="map-container">
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 1001" id="world-map">
-  <path id="fj" d="M2000,667.632L2000,670.344L1992.205,670.81ZM1989.587,675.619L1991.96,679.207L1985.453,679.283ZM1.148,667.375L1.148,667.375L1.148,667.375Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 1001" id="world-map" preserveAspectRatio="xMidYMid meet">
+    <path id="fj" d="M2000,667.632L2000,670.344L1992.205,670.81ZM1989.587,675.619L1991.96,679.207L1985.453,679.283ZM1.148,667.375L1.148,667.375L1.148,667.375Z"/>
   <path id="tz" d="M1188.354,583.648L1209.437,595.576L1209.816,598.799L1217.79,604.352L1215.554,614.346L1219.111,616.37L1217.703,625.512L1223.981,635.687L1219.561,638.909L1202.856,643.487L1192,642.37L1187.443,630.688L1181.997,629.651L1170.778,624.704L1164.556,614.593L1163,603.37L1170.846,597.033L1169.276,591.781L1168.995,584.674Z"/>
   <path id="eh" d="M951.858,424.723L951.753,426.172L951.737,434.587L933.503,434.296L933.682,448.511L928.477,449.01L928.172,459.887L906.416,459.852L905.203,461.705L905.442,459.357L918.05,458.923L922.827,446.754L930.55,440.759L936.708,429.018L951.14,427.7Z"/>
   <path id="ca" d="M317.556,306.148L302.086,298.278L292.024,295.978L289.72,287.65L282.612,285.285L281.638,280.806L274.917,276.773L274.799,273.911L277.735,267.727L268.29,264.192L259.136,253.869L247.357,246.216L236.375,251.12L227.561,245.037L216.679,243.335L216.745,191.081L241.647,195.603L253.252,191.551L261.504,192.23L278.918,188.405L282.735,190.708L288.121,186.793L301.354,192.367L308.751,188.601L309.502,192.816L318.425,190.284L367.234,198.376L359.417,201.134L369.46,202.325L389.188,200.698L395.11,204.029L401.153,201.218L395.483,198.861L410.278,196.148L420.345,200.493L426.549,200.049L436.365,202.554L453.093,201.806L452.452,198.348L473.972,200.238L476.484,194.653L464.048,188.983L464.494,182.844L471.062,178.812L484.01,182.155L491.558,188.419L486.628,191.148L496.961,192.272L496.936,197.954L504.36,193.6L511.002,197.175L509.347,201.296L514.721,205.044L524.574,196.234L524.878,190.136L540.986,191.38L548.442,194.137L544.642,199.856L547.853,205.533L536.975,209.417L523.503,208.602L514.871,218.506L508.428,222.265L500.475,222.633L495.722,228.591L489.259,229.287L476.436,240.044L473.974,250.877L482.139,251.803L487.239,261.22L495.013,260.122L505.336,262.527L514.866,267.264L527.712,271.134L542.929,271.991L542.021,276.802L547.774,288.604L556.04,293.879L560.317,292.071L563.323,286.359L560.421,277.584L556.502,274.661L565.396,272.057L574.77,264.291L570.543,255.859L563.795,251.678L570.351,245.856L566.073,232.15L569.941,230.867L585.177,232.92L589.778,231.46L603.48,238.719L613.387,239.14L615.067,250.829L624.168,254.97L632.212,251.885L641.203,243.173L658.908,261.884L656.674,265.373L669.058,271.681L681.482,274.89L683.684,279.591L690.243,282.424L690.648,288.667L682.628,292.705L673.473,294.68L666.483,299.244L657.091,300.146L645.208,298.976L631.116,299.32L619.383,305.768L604.975,318.25L609.693,317.337L618.611,310.037L630.264,305.409L638.576,304.855L643.495,307.579L638.248,311.31L641.821,321.49L649.037,324.265L658.218,323.46L663.788,317.215L667.762,323.257L660.89,326.897L648.585,330.203L636.866,336.452L632.648,336.044L632.435,331.342L642.081,326.748L627.014,327.606L623.381,324.466L623.386,316.891L615.349,314.771L607.444,325.815L602.75,328.325L584.072,328.368L573.222,335.988L560.157,336.891L561.448,340.239L542.004,346.842L538.222,344.593L543.68,336.309L541.384,326.44L528.466,317.814L509.01,310.021L502.222,311.648L490.889,310.926L471.339,306.148L433.221,302.682L394.447,301.514L355.673,302.682ZM533.369,231.41L537.497,228.848L545.128,228.9L538.508,233.041ZM556.801,173.91L550.688,170.964L553.594,168.594L566.309,169.193L576.381,173.779ZM553.803,233.45L553.803,233.45L553.803,233.45ZM479.929,161.815L476.906,163.968L462.106,162.106L473.051,158.108ZM478.667,147.704L465.724,147.509L475.43,146.037ZM462.476,140.782L469.115,142.713L459.39,145.867L452.045,140.193ZM510.276,165.08L486.542,162.605L483.945,156.8L478.368,154.374L460.437,151.975L462.527,149.696L480.145,151.835L491.083,151.823L494.613,155.737L504.516,158.314L520.116,159.023L528.947,157.819L549.286,157.737L556.478,162.131L544.729,164.801L537.617,164.126ZM381.864,144.187L389.697,145.057L377.493,148.319L369.254,146.525ZM383.535,140.568L390.76,141.693L374.766,142.771ZM691.11,293.275L684.467,301.635L702.908,304.764L707.511,314.284L705.171,319.173L699.006,318.331L698.664,313.08L692.827,315.095L687.496,313.745L670.744,313.907L670.935,308.797L675.601,305.45L681.341,296.602L689.606,291.525ZM533.985,216.65L546.433,220.286L546.925,222.928L554.981,224.337L550.05,226.086L538.284,222.249L524.87,228.079L520.262,222.616L522.868,213.155ZM562.385,176.414L567.641,174.206L587.619,179.664L588.338,182.088L598.654,180.832L604.444,184.37L617.855,186.565L627.95,194.003L617.749,196.591L639.654,201.44L647.639,206.545L656.378,206.914L654.649,210.813L644.898,217.267L629.327,209.548L622.139,210.244L621.437,213.427L637.11,220.688L640.726,226.187L638.812,230.18L617.871,224.228L631.509,232.37L632.414,234.31L617.348,232.092L598.692,226.16L600.632,224.593L584.253,219.042L584.342,220.653L568.278,221.539L563.578,219.632L567.237,215.541L589.112,214.733L589.195,209.978L596.382,204.567L592.713,200.207L572.949,195.622L576.508,194.216L570.626,190.762L561.349,188.554L548.303,190.908L528.085,189.667L507.324,187.199L502.703,185.248L508.513,182.714L500.621,182.689L498.86,177.064L503.13,172.095L508.843,169.826L523.188,168.349L519.099,171.94L523.476,175.403L528.61,170.924L542.691,168.643L552.222,174.389L551.395,178.026ZM474.98,166.51L497.168,168.055L488.867,173.002L482.243,174.081L476.283,178.234L469.945,178.026L466.479,173.147L469.468,168.024ZM317.473,155.501L338.311,147.747L354.452,147.008L353.69,151.276L333.893,155.852ZM262.722,278.148L268.056,277.704L266.392,284.011L269.012,288.468L260.808,281.64ZM413.932,137.806L439.86,140.59L446.273,145.551L428.057,143.13L415.688,142.924L421.053,141.274ZM313.833,308.87L301.917,307.12L294.278,301.62L288.559,300.621L286.898,296.311L301.361,298.954ZM324.79,164.765L346.913,166.227L358.273,170.175L337.667,175.481L330.778,181.795L316.155,184.472L313.222,182.037L300.395,179.1L311.444,169.037L306.013,165.633ZM401.003,157.006L411.772,156.318L409.37,161.674L390.556,162.537L376.539,164.943L367.381,163.258L378.921,160.801L353.821,161.462L346.053,160.469L358.862,153.488L374.497,155.363L384.365,158.653L394.072,159.075L386.126,153.76L396.952,152.38ZM408.208,172.392L414.431,174.634L419.64,183.965L438.996,189.346L438.393,191.79L429.271,192.237L430.943,196.41L411.333,194.037L394.444,196.259L370.482,197.617L367.472,194.996L354.956,194.102L348.111,189.704L375.466,187.446L364.722,186.148L344.973,186.478L342.042,184.43L354.927,182.208L336.656,180.823L345.187,174.448L360.061,171.067L362.965,174.744L375.328,173.063L383.053,175.868L389.331,173.031L394.408,174.852L398.954,180.31L401.745,178.007L397.798,172.317ZM442.009,174.449L435.889,170.815L442.464,168.126L459,168.593L455.258,172.867L463.667,175.259L462.667,180.259L453.557,182.41L430.556,175.537L430.667,173.759ZM407.778,169.481L419.444,170.481L414.556,174.148ZM452.778,152.148L457.025,154.723L454.667,161.704L439.535,161.385L439.65,158.144L430.544,158.571L430.192,154.278ZM466.575,130.58L486.612,126.94L493.706,129.907L512.167,132.148L523.254,137.61L505.359,143.441L484.018,143.13L478.049,140.865L482.526,137.37L472.367,137.412L462.724,133.049ZM491.183,123.402L516.832,121.261L525,119.191L537.889,121.037L542.111,118.037L559.408,116.534L579.34,116.903L595.38,115.963L634.293,117.104L656.389,119.323L656.145,120.806L624.125,125.585L636.221,125.556L614.057,130.499L604.556,135.037L589.556,137.092L572.735,137.686L581.148,142.116L567.286,145.593L557.669,150.685L567.283,151.826L552.438,155.159L537.92,153.626L521.601,154.487L502.83,153.524L502.133,150.858L512.403,149.602L509.667,145.593L527.909,147.6L520.333,144.037L511.323,142.971L525.674,139.499L527.25,137.562L517.046,132.529L536.618,133.37L545.288,131.346L513.339,131.058L503.519,129.172ZM582.134,203.68L572.295,205.6L573.269,199.767L582.697,200.535ZM465.237,192.315L465.169,196.387L453.157,195.311L445.57,192.815L454.343,188.684ZM641.56,301.298L650.787,302.224L653.927,305.664ZM644.362,317.059L646.308,319.759L655.488,320.353L650.698,322.992L643.651,320.633Z"/>
@@ -284,125 +377,290 @@
   <path id="km" d="M1247.091,645.49L1247.371,646.257L1247.368,646.834L1247.25,647.018L1247.001,646.899L1246.541,646.438L1245.667,645.989L1246.068,645.952L1246.303,645.998L1246.551,645.957L1246.706,645.704L1246.737,645.553L1246.955,645.434ZM1243.27,646.743L1243.661,647.083L1242.576,646.942L1242.405,646.635L1242.396,646.41L1242.802,646.459ZM1241.477,644.488L1241.371,644.562L1240.864,644.245L1240.574,644.171L1240.148,643.658L1240.311,641.882L1240.448,641.655L1240.55,641.562L1240.786,641.528L1241.072,641.751L1240.997,642.893L1241.376,643.662L1241.619,644.271Z"/>
   <path id="cv" d="M860.168,484.223L859.626,484.337L859.398,484.282L859.323,483.84L859.214,483.55L859.238,483.42L860.481,482.85L860.919,482.945L861.224,483.4L861.016,483.652ZM869.754,494.993L869.418,495.503L868.682,495.462L868.303,495.252L867.861,494.61L867.875,494.114L868.031,493.684L868.003,493.31L868.066,493.212L868.293,493.276L868.33,493.528L869,494.143L869.249,494.263ZM861.739,484.936L861.283,485.069L861,485.052L860.594,484.856L860.722,484.644L861.161,484.408L861.464,484.359L861.712,484.779ZM872.679,488.163L873.143,488.265L873.319,488.228L873.614,488.251L873.93,488.542L873.99,488.852L873.833,489.241L873.219,489.559L872.866,489.522L872.448,489.231L872.688,488.657ZM864.954,495.835L864.521,496.047L864.219,495.955L863.932,495.736L863.794,495.419L863.906,495.147L864.489,494.824L864.836,494.929L865.023,495.428ZM866.179,486.023L866.409,486.187L866.485,486.303L866.144,486.365L865.316,486.151L865.095,486.282L864.876,486.742L864.455,486.046L864.484,485.79L864.574,485.716L865.161,485.899ZM872.843,485.82L872.665,486.104L872.448,485.687L872.33,485.588L872.273,484.988L872.595,484.809L872.751,484.794L872.756,485.414ZM871.21,494.277L871.056,494.297L870.823,494.047L870.875,493.701L870.849,493.609L871.054,493.24L871.457,493.272L871.559,493.546L871.579,494.111Z"/>
 </svg>
+</div>
 
-  <!-- ================================================================ -->
-  <!-- ВСТАВЬТЕ СЮДА ВСЁ СОДЕРЖИМОЕ ФАЙЛА world.svg                     -->
-  <!-- (от строки <svg ...> до строки </svg> включительно)             -->
-  <!-- ================================================================ -->
-
+<div id="hud">
+  <button id="zoomIn" title="Приблизить">+</button>
+  <button id="zoomOut" title="Отдалить">−</button>
+  <button id="resetView" title="Сбросить вид">⌂</button>
 </div>
 
 <script>
-(function () {
+(function() {
   const container = document.getElementById('map-container');
-  const colorBtns = document.querySelectorAll('.color-btn');
-  const resetBtn = document.getElementById('resetBtn');
-
-  const svg = container.querySelector('svg');
-  if (!svg) {
-    container.innerHTML = '<div style="padding:40px;color:#333;font-size:16px;">' +
-      'SVG не найден. Убедитесь, что содержимое world.svg вставлено внутрь div id="map-container".</div>';
-    return;
-  }
-
-  // Адаптивность
-  svg.removeAttribute('width');
-  svg.removeAttribute('height');
-  svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-
-  // Читаем viewBox из вставленного SVG
-  const vbAttr = svg.getAttribute('viewBox') || '0 0 2000 1001';
-  const p = vbAttr.split(/[\s,]+/).map(Number);
-  const origVB = { x: p[0], y: p[1], w: p[2], h: p[3] };
-  let vb = { ...origVB };
-
-  function applyVB() {
-    svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
-  }
-  applyVB();
+  const svg = document.getElementById('world-map');
+  const eraserBtn = document.getElementById('eraserBtn');
+  const colorPicker = document.getElementById('colorPicker');
 
   let currentColor = '#e74c3c';
-  const countries = svg.querySelectorAll('path');
+  let isEraser = false;
 
-  // Выбор цвета
+  // ---------- Цвета ----------
+  const colorBtns = document.querySelectorAll('.color-btn');
+  function setActive(btn) {
+    colorBtns.forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+  }
   colorBtns.forEach(btn => {
     btn.addEventListener('click', () => {
-      colorBtns.forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
       currentColor = btn.dataset.color;
+      isEraser = false;
+      eraserBtn.classList.remove('active');
+      setActive(btn);
+      colorPicker.value = currentColor;
     });
   });
 
-  // Клик по стране — закрасить или отменить, если уже этим цветом
-  countries.forEach(path => {
-    path.addEventListener('click', e => {
-      e.stopPropagation();
-      if (path.dataset.color === currentColor) {
-        path.style.fill = '';
-        path.classList.remove('painted');
-        delete path.dataset.color;
-      } else {
-        path.style.fill = currentColor;
-        path.classList.add('painted');
-        path.dataset.color = currentColor;
-      }
-    });
+  colorPicker.addEventListener('input', (e) => {
+    currentColor = e.target.value;
+    isEraser = false;
+    eraserBtn.classList.remove('active');
+    setActive(null);
+  });
+
+  eraserBtn.addEventListener('click', () => {
+    isEraser = !isEraser;
+    eraserBtn.classList.toggle('active', isEraser);
+    container.classList.toggle('eraser', isEraser);
+  });
+
+  // ---------- Раскраска ----------
+  const STORAGE_KEY = 'world-coloring-v2';
+  let coloring = {};
+  try { coloring = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; } catch(e) { coloring = {}; }
+
+  function applyColor(path, color) {
+    if (color) {
+      path.style.fill = color;
+      path.classList.add('painted');
+      coloring[path.id] = color;
+    } else {
+      path.style.fill = '';
+      path.classList.remove('painted');
+      delete coloring[path.id];
+    }
+  }
+
+  // Восстановить
+  svg.querySelectorAll('path').forEach(path => {
+    if (coloring[path.id]) {
+      path.style.fill = coloring[path.id];
+      path.classList.add('painted');
+    }
+  });
+
+  let saveTimer = null;
+  function save() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(coloring)); } catch(e) {}
+    }, 200);
+  }
+
+  svg.addEventListener('click', (e) => {
+    const path = e.target.closest('path');
+    if (!path) return;
+    if (isEraser) {
+      applyColor(path, null);
+    } else {
+      applyColor(path, currentColor);
+    }
+    save();
+  });
+
+  svg.addEventListener('dblclick', (e) => {
+    const path = e.target.closest('path');
+    if (!path) return;
+    applyColor(path, null);
+    save();
   });
 
   // Сброс
-  resetBtn.addEventListener('click', () => {
-    countries.forEach(p => {
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    if (!confirm('Стереть все цвета?')) return;
+    coloring = {};
+    svg.querySelectorAll('path').forEach(p => {
       p.style.fill = '';
       p.classList.remove('painted');
-      delete p.dataset.color;
     });
+    save();
   });
 
-  // Зум колёсиком вокруг курсора
-  container.addEventListener('wheel', e => {
+  // ---------- Зум и панорамирование ----------
+  const viewBox = svg.viewBox.baseVal;
+  let vb = { x: 0, y: 0, w: viewBox.width, h: viewBox.height };
+  const VB0 = { x: 0, y: 0, w: viewBox.width, h: viewBox.height };
+  const MIN_W = 40, MAX_W = VB0.w;
+
+  function updateViewBox() {
+    svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+  }
+
+  // Пересчёт координат экрана в координаты SVG (в системе viewBox)
+  function screenToSvg(clientX, clientY) {
+    const rect = container.getBoundingClientRect();
+    const sx = (clientX - rect.left) / rect.width;
+    const sy = (clientY - rect.top) / rect.height;
+    return {
+      x: vb.x + sx * vb.w,
+      y: vb.y + sy * vb.h
+    };
+  }
+
+  function zoomAt(factor, clientX, clientY) {
+    const p = screenToSvg(clientX, clientY);
+    let newW = vb.w / factor;
+    newW = Math.min(MAX_W, Math.max(MIN_W, newW));
+    const k = newW / vb.w;
+    vb.x = p.x - (p.x - vb.x) * k;
+    vb.y = p.y - (p.y - vb.y) * k;
+    vb.w = newW;
+    vb.h = vb.h * k;
+    clampPan();
+    updateViewBox();
+  }
+
+  function clampPan() {
+    // Не даём уехать в бесконечность
+    const pad = 0.5; // половина размера экрана
+    const marginX = vb.w * pad;
+    const marginY = vb.h * pad;
+    vb.x = Math.max(-marginX, Math.min(VB0.w - vb.w + marginX, vb.x));
+    vb.y = Math.max(-marginY, Math.min(VB0.h - vb.h + marginY, vb.y));
+  }
+
+  // Колесо мыши
+  container.addEventListener('wheel', (e) => {
     e.preventDefault();
-    const rect = svg.getBoundingClientRect();
-    const mx = vb.x + (e.clientX - rect.left) / rect.width * vb.w;
-    const my = vb.y + (e.clientY - rect.top) / rect.height * vb.h;
-    const f = e.deltaY < 0 ? 0.85 : 1.15;
-    const nw = vb.w * f, nh = vb.h * f;
-    if (nw < 30 || nw > origVB.w * 20) return;
-    vb.x = mx - (mx - vb.x) * (nw / vb.w);
-    vb.y = my - (my - vb.y) * (nh / vb.h);
-    vb.w = nw; vb.h = nh;
-    applyVB();
+    const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+    zoomAt(factor, e.clientX, e.clientY);
   }, { passive: false });
 
   // Перетаскивание
-  let dragging = false, sx = 0, sy = 0, svb = null;
-  container.addEventListener('mousedown', e => {
-    dragging = true;
-    sx = e.clientX; sy = e.clientY;
-    svb = { ...vb };
+  let drag = null;
+  container.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    // Не мешать клику по странам при маленьком движении
+    drag = {
+      startX: e.clientX,
+      startY: e.clientY,
+      vbX: vb.x,
+      vbY: vb.y,
+      moved: false
+    };
     container.classList.add('dragging');
-  });
-  window.addEventListener('mousemove', e => {
-    if (!dragging) return;
-    const rect = svg.getBoundingClientRect();
-    const dx = (e.clientX - sx) / rect.width * svb.w;
-    const dy = (e.clientY - sy) / rect.height * svb.h;
-    vb.x = svb.x - dx;
-    vb.y = svb.y - dy;
-    applyVB();
-  });
-  window.addEventListener('mouseup', () => {
-    dragging = false;
-    container.classList.remove('dragging');
+    container.setPointerCapture(e.pointerId);
   });
 
-  // Двойной клик по пустому месту — сброс масштаба
-  container.addEventListener('dblclick', e => {
-    if (e.target.tagName.toLowerCase() === 'path') return;
-    vb = { ...origVB };
-    applyVB();
+  container.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const rect = container.getBoundingClientRect();
+    const dx = (e.clientX - drag.startX) / rect.width * vb.w;
+    const dy = (e.clientY - drag.startY) / rect.height * vb.h;
+    if (Math.abs(e.clientX - drag.startX) > 4 || Math.abs(e.clientY - drag.startY) > 4) {
+      drag.moved = true;
+    }
+    if (drag.moved) {
+      vb.x = drag.vbX - dx;
+      vb.y = drag.vbY - dy;
+      clampPan();
+      updateViewBox();
+    }
+  });
+
+  function endDrag(e) {
+    if (!drag) return;
+    container.classList.remove('dragging');
+    try { container.releasePointerCapture(e.pointerId); } catch(_) {}
+    // Если двигали — подавим click, чтобы не покрасить случайно
+    if (drag.moved) {
+      const suppress = (ev) => {
+        ev.stopPropagation();
+        ev.preventDefault();
+      };
+      container.addEventListener('click', suppress, { capture: true, once: true });
+      setTimeout(() => container.removeEventListener('click', suppress, { capture: true }), 50);
+    }
+    drag = null;
+  }
+  container.addEventListener('pointerup', endDrag);
+  container.addEventListener('pointercancel', endDrag);
+
+  // Пинч на тач
+  let pinch = null;
+  container.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 2) {
+      const [a, b] = e.touches;
+      pinch = {
+        dist: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY),
+        cx: (a.clientX + b.clientX) / 2,
+        cy: (a.clientY + b.clientY) / 2,
+        vbW: vb.w
+      };
+    }
+  }, { passive: true });
+
+  container.addEventListener('touchmove', (e) => {
+    if (e.touches.length === 2 && pinch) {
+      e.preventDefault();
+      const [a, b] = e.touches;
+      const dist = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+      const factor = dist / pinch.dist;
+      const cx = (a.clientX + b.clientX) / 2;
+      const cy = (a.clientY + b.clientY) / 2;
+      // зум к центру пинча
+      const targetW = Math.min(MAX_W, Math.max(MIN_W, pinch.vbW / factor));
+      const k = targetW / vb.w;
+      const p = screenToSvg(cx, cy);
+      vb.x = p.x - (p.x - vb.x) * k;
+      vb.y = p.y - (p.y - vb.y) * k;
+      vb.w *= k;
+      vb.h *= k;
+      clampPan();
+      updateViewBox();
+    }
+  }, { passive: false });
+
+  container.addEventListener('touchend', (e) => {
+    if (e.touches.length < 2) pinch = null;
+  });
+
+  // Кнопки HUD
+  document.getElementById('zoomIn').addEventListener('click', () => {
+    const r = container.getBoundingClientRect();
+    zoomAt(1.3, r.left + r.width / 2, r.top + r.height / 2);
+  });
+  document.getElementById('zoomOut').addEventListener('click', () => {
+    const r = container.getBoundingClientRect();
+    zoomAt(1 / 1.3, r.left + r.width / 2, r.top + r.height / 2);
+  });
+  document.getElementById('resetView').addEventListener('click', () => {
+    vb = { ...VB0 };
+    updateViewBox();
+  });
+
+  // Двойной клик по фону — сброс вида
+  container.addEventListener('dblclick', (e) => {
+    if (e.target === svg || e.target === container) {
+      vb = { ...VB0 };
+      updateViewBox();
+    }
+  });
+
+  // Клавиатура: +/- и стрелки
+  window.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT') return;
+    const r = container.getBoundingClientRect();
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    if (e.key === '+' || e.key === '=') zoomAt(1.25, cx, cy);
+    else if (e.key === '-' || e.key === '_') zoomAt(1 / 1.25, cx, cy);
+    else if (e.key === '0') { vb = { ...VB0 }; updateViewBox(); }
+    else if (e.key === 'ArrowLeft') { vb.x -= vb.w * 0.1; clampPan(); updateViewBox(); }
+    else if (e.key === 'ArrowRight') { vb.x += vb.w * 0.1; clampPan(); updateViewBox(); }
+    else if (e.key === 'ArrowUp') { vb.y -= vb.h * 0.1; clampPan(); updateViewBox(); }
+    else if (e.key === 'ArrowDown') { vb.y += vb.h * 0.1; clampPan(); updateViewBox(); }
   });
 })();
 </script>
-
 </body>
 </html>
